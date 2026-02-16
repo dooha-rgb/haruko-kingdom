@@ -267,15 +267,19 @@ import * as THREE from 'three';
 // LIVE DATA (collected from agent workspaces)
 // ════════════════════════════════════════
 const KINGDOM_DATA = {
-  lastUpdated: '2026-02-16T23:43:00+09:00',
+  lastUpdated: '2026-02-17T00:04:00+09:00',
   dailyStats: { completed: 92, migrated: 9, rate: 91 },
   decisions: [
-    { id: 'd1', title: 'LensCulture 작품 제출', detail: '마감 2/18 (D-2). NAS 블로커 → 플랜 B 필요. 히카루 체크리스트 완료.', days: 5, priority: 'URGENT', building: 'museum' },
+    { id: 'd1', title: 'LensCulture 작품 제출', detail: '마감 2/18 (D-1!) NAS 블로커 → 플랜 B 필요. 히카루 체크리스트 완료.', days: 6, priority: 'URGENT', building: 'museum' },
     { id: 'd2', title: 'インスタベース 藤野義嗣님 회신', detail: 'studio DA 새 고객 문의. 기한 초과. 앱에서 대응 필요.', days: 5, priority: 'URGENT', building: 'palace' },
     { id: 'd3', title: 'X 계정 잠금 해제 (@gimduha16)', detail: '전화번호 등록 필요. 귀국 후 처리.', days: 8, priority: 'HIGH', building: 'palace' },
-    { id: 'd4', title: 'HOUIGO Stitch Phase 3,4 전달', detail: '디자인 시작 + 유우에게 전달.', days: 3, priority: 'NORMAL', building: 'seedoo' },
-    { id: 'd5', title: 'kimdooha.com 도메인', detail: '갱신/관리 결정 필요.', days: 0, priority: 'NORMAL', building: 'museum' },
+    { id: 'd9', title: 'インスタベース 見学対応 (木下沙也様 2/20)', detail: '2/20 13:00 견학 리퀘스트. 대응 필요.', days: 1, priority: 'HIGH', building: 'palace' },
+    { id: 'd4', title: 'HOUIGO Stitch Phase 3,4 전달', detail: '디자인 시작 + 유우에게 전달. 이월 3일.', days: 3, priority: 'NORMAL', building: 'seedoo' },
+    { id: 'd5', title: 'kimdooha.com 실배포', detail: 'Cloudflare Pages + 도메인 연결 (S-056 waiting-artist).', days: 0, priority: 'NORMAL', building: 'museum' },
     { id: 'd6', title: '렌 Sprint 8 확정', detail: '영수증 업로드(T-051) + β배포.', days: 0, priority: 'NORMAL', building: 'seedoo' },
+    { id: 'd7', title: '영문 CV 확정 (S-036)', detail: '소라 작성 완료, 작가님 검토 대기.', days: 0, priority: 'NORMAL', building: 'museum' },
+    { id: 'd8', title: '레지던시 GO사인', detail: 'Estonian (S-051 D-11) + Onassis AiR (S-052 D-14) blocked.', days: 0, priority: 'NORMAL', building: 'museum' },
+    { id: 'd10', title: 'WASP/HIAP 레지던시 지원서', detail: 'S-091 소라 ready. 3/5 마감.', days: 0, priority: 'NORMAL', building: 'museum' },
   ]
 };
 
@@ -291,7 +295,8 @@ const BUILDINGS = [
     tasks: [
       { name: '왕국 운영 총괄', status: '✅', sprint: '' },
       { name: '에이전트 8명 관리', status: '✅', sprint: '' },
-      { name: '인스타베이스 견학 대응 (2/20)', status: '🟡', sprint: '2/18까지', red: false },
+      { name: 'インスタベース 見学 (木下様 2/20)', status: '🔴', sprint: 'D-3', red: true },
+      { name: 'インスタベース 電話番号認証', status: '🟡', sprint: 'NEW', red: false },
       { name: 'インスタベース 藤野님 회신', status: '🔴', sprint: '기한 초과!', red: true },
       { name: 'X 계정 잠금 해제', status: '🔴', sprint: '이월 8일', red: true },
     ]
@@ -317,8 +322,8 @@ const BUILDINGS = [
     color: 0xb8d4e3, roofColor: 0x8fb8d4, accent: 0xd4e8f0,
     pos: [10, -4], size: [4.5, 4, 3.5], roofHeight: 2,
     shape: 'office',
-    status: '✅', statusText: '스프린트 진행 중',
-    stats: { completed: 16, total: 18, rate: 89 },
+    status: '🟡', statusText: 'Sprint 진행 · blocked 4건',
+    stats: { completed: 16, total: 23, rate: 70 },
     subAgents: [
       {
         name: '렌 🪷', role: '세무 프로그램',
@@ -331,11 +336,16 @@ const BUILDINGS = [
       },
       {
         name: '유우 🧭', role: 'HOUIGO 앱',
-        status: '✅', statusText: 'Sprint 13',
+        status: '🟡', statusText: '5 ready / 2 blocked · 16건 완료',
         tasks: [
-          { name: 'Nine Stars Journey 컨셉', status: '✅' },
+          { name: 'H-088 iOS ウィジェット', status: '🟡', sprint: 'ready' },
+          { name: 'H-089 スクリーンショット自動生成', status: '🟡', sprint: 'ready' },
+          { name: 'H-090 周辺施設検索', status: '🟡', sprint: 'ready' },
+          { name: 'H-091 起動パフォーマンス計測', status: '🟡', sprint: 'ready' },
+          { name: 'H-092 ErrorBoundary 強化', status: '🟡', sprint: 'ready' },
+          { name: 'H-042 iOS 빌드 검증', status: '🔴', red: true, sprint: 'Xcode 필요' },
+          { name: 'H-053 Firebase Auth', status: '🔴', red: true, sprint: 'blocked' },
           { name: 'Stitch Phase 3,4 대기', status: '🔴', red: true, sprint: '디자인 전달 필요' },
-          { name: 'H-002 본명성 계산', status: '🟡', sprint: 'Sprint 1' },
         ]
       },
       {
@@ -359,14 +369,17 @@ const BUILDINGS = [
     color: 0x9b9ecf, roofColor: 0x7b7eb8, accent: 0xb8bbde,
     pos: [-8, 7], size: [3.5, 3, 3.5], roofHeight: 2.5,
     shape: 'dome',
-    status: '🔴', statusText: 'LensCulture D-2!',
-    stats: { completed: 55, total: 57, rate: 96 },
+    status: '🔴', statusText: 'LensCulture D-1!! 🚨',
+    stats: { completed: 84, total: 91, rate: 92 },
     tasks: [
-      { name: 'LensCulture 작품 10장 제출', status: '🔴', sprint: 'D-2 긴급!', red: true },
-      { name: 'Bloom & Fall 사진집 레이아웃', status: '✅', sprint: '' },
-      { name: '아티스트 스테이트먼트 v1', status: '✅', sprint: '' },
-      { name: 'kimdooha.com 도메인', status: '🔴', sprint: '결정 필요', red: true },
-      { name: '55건 자율 태스크 완료', status: '✅', sprint: '' },
+      { name: 'LensCulture 작품 제출', status: '🔴', sprint: 'D-1 긴급!!', red: true },
+      { name: 'Estonian 레지던시 (S-051)', status: '🔴', sprint: 'blocked', red: true },
+      { name: 'Onassis AiR (S-052)', status: '🔴', sprint: 'blocked', red: true },
+      { name: '영문 CV (S-036)', status: '🔴', sprint: '작가님 검토', red: true },
+      { name: 'kimdooha.com 실배포 (S-056)', status: '🔴', sprint: '작가님 결정', red: true },
+      { name: 'S-091 WASP/HIAP 레지던시 지원서', status: '🟡', sprint: '3/5 마감', red: false },
+      { name: 'S-089 전자 사진집 판매 가이드', status: '🟡', sprint: 'ready', red: false },
+      { name: '84건 완료 / 91건 총', status: '✅', sprint: '' },
     ]
   },
   {
@@ -375,12 +388,14 @@ const BUILDINGS = [
     color: 0xd4b8e3, roofColor: 0xb89ed4, accent: 0xe0cced,
     pos: [8, 8], size: [2.5, 3, 2.5], roofHeight: 2.5,
     shape: 'tower',
-    status: '✅', statusText: 'Kode 리디자인 착수',
-    stats: { completed: 3, total: 5, rate: 60 },
+    status: '✅', statusText: 'S1~S5 전 완료! 큐 비어있음 🎉',
+    stats: { completed: 22, total: 22, rate: 100 },
     tasks: [
-      { name: 'Kode 스타일 리디자인', status: '🟡', sprint: '착수' },
-      { name: '라벤더/민트 컬러 확정', status: '✅', sprint: '' },
-      { name: '일일 운세', status: '✅', sprint: '' },
+      { name: 'S1 기반 최적화', status: '✅', sprint: '4/4' },
+      { name: 'S2 파스텔 리디자인', status: '✅', sprint: '7/7' },
+      { name: 'S3 컨텐츠+앱 래핑', status: '✅', sprint: '4/4' },
+      { name: 'S4 레퍼런스 기반 리디자인', status: '✅', sprint: '4/4' },
+      { name: 'S5 통합 테스트+폴리싱', status: '✅', sprint: '3/3' },
     ]
   },
   {
