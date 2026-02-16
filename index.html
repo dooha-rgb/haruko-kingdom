@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>하루코 왕국 🏰 Haruko Kingdom</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #1a1a2e; font-family: 'Segoe UI', sans-serif; }
+  canvas { display: block; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 20px; left: 20px; z-index: 100;
+    color: #fff; pointer-events: none;
+  }
+  #hud h1 { font-size: 22px; font-weight: 600; text-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  #hud .sub { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+
+  /* Mini UI icons (bottom center) */
+  #bottom-ui {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 100; display: flex; gap: 8px;
+  }
+  #bottom-ui .btn {
+    width: 48px; height: 48px; border-radius: 16px;
+    background: rgba(255,255,255,0.2); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; cursor: pointer; transition: all 0.2s;
+    color: #fff;
+  }
+  #bottom-ui .btn:hover { background: rgba(255,255,255,0.35); transform: translateY(-2px); }
+
+  /* Info Panel (right slide) */
+  #info-panel {
+    position: fixed; right: -400px; top: 0; bottom: 0; width: 380px;
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(20px);
+    z-index: 200; transition: right 0.4s cubic-bezier(0.4,0,0.2,1);
+    padding: 32px 24px; overflow-y: auto;
+    box-shadow: -4px 0 30px rgba(0,0,0,0.2);
+    border-radius: 24px 0 0 24px;
+  }
+  #info-panel.open { right: 0; }
+  #info-panel .close-btn {
+    position: absolute; top: 16px; right: 16px;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #f0f0f0; border: none; cursor: pointer;
+    font-size: 18px; display: flex; align-items: center; justify-content: center;
+  }
+  #info-panel .close-btn:hover { background: #e0e0e0; }
+  #info-panel h2 { font-size: 20px; margin-bottom: 6px; color: #2d3436; }
+  #info-panel .role { font-size: 13px; color: #888; margin-bottom: 14px; }
+  #info-panel .status-badge {
+    display: inline-block; padding: 5px 14px; border-radius: 14px;
+    font-size: 12px; font-weight: 600; margin-bottom: 18px;
+  }
+  #info-panel .section-title { font-size: 13px; font-weight: 600; color: #636e72; margin: 16px 0 10px; }
+  #info-panel .task-item {
+    padding: 12px 14px; margin-bottom: 6px; border-radius: 12px;
+    background: #f8f8fa; font-size: 13px; display: flex;
+    justify-content: space-between; align-items: center;
+  }
+
+  /* Interaction prompt */
+  #interact-prompt {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    z-index: 100; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+    color: #fff; padding: 10px 20px; border-radius: 20px;
+    font-size: 13px; opacity: 0; transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  #interact-prompt.show { opacity: 1; }
+
+  /* Controls hint */
+  #controls-hint {
+    position: fixed; top: 20px; right: 20px; z-index: 100;
+    color: rgba(255,255,255,0.5); font-size: 11px; text-align: right;
+    pointer-events: none; line-height: 1.6;
+  }
+
+  /* Loading */
+  #loading {
+    position: fixed; inset: 0; z-index: 999;
+    background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #a6c1ee 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity 1s;
+  }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading .castle { font-size: 64px; margin-bottom: 16px; animation: bounce 1.5s ease infinite; }
+  #loading h1 { color: #fff; font-size: 28px; font-weight: 300; letter-spacing: 2px; }
+  #loading p { color: rgba(255,255,255,0.8); font-size: 13px; margin-top: 8px; }
+  .dots::after { content: ''; animation: dots 1.5s steps(4) infinite; }
+  @keyframes dots {
+    0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; }
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+
+  /* Minimap */
+  #minimap {
+    position: fixed; bottom: 20px; right: 20px; z-index: 100;
+    width: 140px; height: 140px; border-radius: 20px;
+    background: rgba(255,255,255,0.15); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.25);
+    overflow: hidden;
+  }
+  #minimap canvas { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="castle">🏰</div>
+  <h1>하루코 왕국</h1>
+  <p>왕국을 준비하고 있습니다<span class="dots"></span></p>
+</div>
+
+<div id="hud">
+  <h1>🏰 하루코 왕국</h1>
+  <div class="sub">WASD 이동 · 마우스 회전 · 건물에 다가가서 E 또는 클릭</div>
+</div>
+
+<div id="controls-hint">
+  W A S D — 이동<br>
+  마우스 — 회전<br>
+  E — 상호작용<br>
+  ESC — 닫기
+</div>
+
+<div id="interact-prompt">
+  <span id="prompt-text">E 키를 눌러 입장</span>
+</div>
+
+<div id="bottom-ui">
+  <div class="btn" title="왕국 전경" onclick="resetCamera()">🗺️</div>
+  <div class="btn" title="상태 보기" onclick="toggleStatusView()">📊</div>
+</div>
+
+<div id="info-panel">
+  <button class="close-btn" onclick="closePanel()">✕</button>
+  <div id="panel-content"></div>
+</div>
+
+<div id="minimap"><canvas id="minimap-canvas" width="140" height="140"></canvas></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ════════════════════════════════════════
+// Kingdom Data
+// ════════════════════════════════════════
+const BUILDINGS = [
+  {
+    id: 'palace', name: '왕궁', emoji: '🏰',
+    agent: '하루코 🌸', role: '왕국 총괄',
+    color: 0xc9a0dc, roofColor: 0xf4a7bb, accent: 0xe8b4d8,
+    pos: [0, 0], size: [4, 5, 4], roofHeight: 3,
+    shape: 'castle',
+    status: '✅', statusText: '순항 중',
+    tasks: [
+      { name: '왕국 운영 총괄', status: '✅' },
+      { name: '에이전트 조율', status: '✅' },
+      { name: '작가님 소통 채널', status: '✅' },
+    ]
+  },
+  {
+    id: 'cityhall', name: '시청', emoji: '💡',
+    agent: '히카루 💡', role: '팀 매니저',
+    color: 0xa8e6cf, roofColor: 0x7ec8a0, accent: 0xc5f0d6,
+    pos: [-10, -5], size: [3, 3.5, 3], roofHeight: 2,
+    shape: 'house',
+    status: '✅', statusText: '순항 중',
+    tasks: [
+      { name: '스프린트 관리', status: '✅' },
+      { name: '에이전트 코디네이션', status: '✅' },
+    ]
+  },
+  {
+    id: 'seedoo', name: 'Seedoo Inc.', emoji: '🏢',
+    agent: '렌 🪷 · 유우 🧭 · 카이젠 ⚡', role: '개발 & 연구',
+    color: 0xb8d4e3, roofColor: 0x8fb8d4, accent: 0xd4e8f0,
+    pos: [10, -4], size: [4.5, 4, 3.5], roofHeight: 2,
+    shape: 'office',
+    status: '✅', statusText: '순항 중',
+    tasks: [
+      { name: '세무 시스템 (렌)', status: '✅' },
+      { name: '항해 / 전략 (유우)', status: '✅' },
+      { name: '개선 & 최적화 (카이젠)', status: '✅' },
+    ]
+  },
+  {
+    id: 'museum', name: 'Museum Dooha', emoji: '🎨',
+    agent: '소라 🌌', role: '아트 & 갤러리',
+    color: 0x9b9ecf, roofColor: 0x7b7eb8, accent: 0xb8bbde,
+    pos: [-8, 7], size: [3.5, 3, 3.5], roofHeight: 2.5,
+    shape: 'dome',
+    status: '✅', statusText: '순항 중',
+    tasks: [
+      { name: '아트 큐레이션', status: '✅' },
+      { name: '갤러리 운영', status: '✅' },
+    ]
+  },
+  {
+    id: 'magic', name: '마법의 집', emoji: '🎴',
+    agent: '사야코타로 🎴', role: '타로 & 점술',
+    color: 0xd4b8e3, roofColor: 0xb89ed4, accent: 0xe0cced,
+    pos: [8, 8], size: [2.5, 3, 2.5], roofHeight: 2.5,
+    shape: 'tower',
+    status: '✅', statusText: '순항 중',
+    tasks: [
+      { name: '타로 리딩', status: '✅' },
+      { name: '일일 운세', status: '✅' },
+    ]
+  },
+  {
+    id: 'court', name: '법원', emoji: '⚖️',
+    agent: '감찰관 ⚖️', role: '거버넌스 & 감사',
+    color: 0xf0ead6, roofColor: 0xd4c89b, accent: 0xf5f0e0,
+    pos: [0, -12], size: [3.5, 3, 3], roofHeight: 1.5,
+    shape: 'pillars',
+    status: '✅', statusText: '순항 중',
+    tasks: [
+      { name: '거버넌스 모니터링', status: '✅' },
+      { name: '보안 감사', status: '✅' },
+    ]
+  },
+];
+
+// ════════════════════════════════════════
+// Scene Setup
+// ════════════════════════════════════════
+const scene = new THREE.Scene();
+
+// Pastel gradient sky
+const skyCanvas = document.createElement('canvas');
+skyCanvas.width = 2; skyCanvas.height = 512;
+const skyCtx = skyCanvas.getContext('2d');
+const skyGrad = skyCtx.createLinearGradient(0, 0, 0, 512);
+skyGrad.addColorStop(0, '#7b68ee');
+skyGrad.addColorStop(0.25, '#a18cd1');
+skyGrad.addColorStop(0.5, '#fbc2eb');
+skyGrad.addColorStop(0.75, '#f6d5f7');
+skyGrad.addColorStop(1, '#a6c1ee');
+skyCtx.fillStyle = skyGrad;
+skyCtx.fillRect(0, 0, 2, 512);
+scene.background = new THREE.CanvasTexture(skyCanvas);
+scene.fog = new THREE.FogExp2(0xd4c1e8, 0.012);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.3;
+document.body.appendChild(renderer.domElement);
+
+// ════════════════════════════════════════
+// Lighting (soft pastel)
+// ════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0xfff0f5, 0.7));
+
+const sun = new THREE.DirectionalLight(0xffeaa7, 1.0);
+sun.position.set(12, 20, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 60;
+sun.shadow.camera.left = -25; sun.shadow.camera.right = 25;
+sun.shadow.camera.top = 25; sun.shadow.camera.bottom = -25;
+sun.shadow.bias = -0.001;
+scene.add(sun);
+
+scene.add(new THREE.DirectionalLight(0xc8a0ff, 0.25).translateZ(-10).translateY(8));
+scene.add(new THREE.HemisphereLight(0xfbc2eb, 0xa8e6cf, 0.3));
+
+// ════════════════════════════════════════
+// Ground — Floating Island Style
+// ════════════════════════════════════════
+// Main ground disc
+const groundGeo = new THREE.CylinderGeometry(28, 26, 2, 64);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x8cd4a0, roughness: 0.85 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.position.y = -1;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Cobblestone paths (flat rings on ground)
+function addPath(x1, z1, x2, z2, width = 0.8) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.sqrt(dx*dx + dz*dz);
+  const geo = new THREE.PlaneGeometry(width, len);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe8dcc8, roughness: 0.9 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = -Math.atan2(dz, dx) + Math.PI / 2;
+  mesh.position.set((x1+x2)/2, 0.02, (z1+z2)/2);
+  scene.add(mesh);
+}
+
+// Paths from palace to each building
+BUILDINGS.forEach(b => {
+  if (b.id !== 'palace') addPath(0, 0, b.pos[0], b.pos[1]);
+});
+
+// ════════════════════════════════════════
+// Building Construction
+// ════════════════════════════════════════
+const clickableMeshes = [];
+const buildingGroups = {};
+
+function makeRoundedBox(w, h, d, r = 0.3) {
+  // Approximation with cylinder for rounded look
+  const geo = new THREE.CylinderGeometry(w * 0.55, w * 0.58, h, 12, 1);
+  return geo;
+}
+
+function createBuilding(data) {
+  const group = new THREE.Group();
+  group.userData = data;
+
+  const [w, h, d] = data.size;
+  const mat = new THREE.MeshStandardMaterial({ color: data.color, roughness: 0.45, metalness: 0.02 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: data.accent, roughness: 0.5 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: data.roofColor, roughness: 0.35, metalness: 0.05 });
+
+  if (data.shape === 'castle') {
+    // Main body
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(w*0.5, w*0.55, h, 10), mat);
+    body.position.y = h/2; body.castShadow = true; body.receiveShadow = true;
+    body.userData = data; clickableMeshes.push(body); group.add(body);
+    // Towers
+    [-1, 1].forEach(side => {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, h+1.5, 8), accentMat);
+      tower.position.set(side * w * 0.45, (h+1.5)/2, 0);
+      tower.castShadow = true; group.add(tower);
+      const tRoof = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.5, 8), roofMat);
+      tRoof.position.set(side * w * 0.45, h + 1.5 + 0.5, 0);
+      tRoof.castShadow = true; group.add(tRoof);
+    });
+    // Main roof
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(w*0.6, data.roofHeight, 10), roofMat);
+    roof.position.y = h + data.roofHeight/2;
+    roof.castShadow = true; roof.userData = data; clickableMeshes.push(roof); group.add(roof);
+    // Flag
+    const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 4),
+      new THREE.MeshStandardMaterial({ color: 0xdddddd }));
+    flagPole.position.y = h + data.roofHeight + 0.75; group.add(flagPole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0xf4a7bb, side: THREE.DoubleSide }));
+    flag.position.set(0.3, h + data.roofHeight + 1.2, 0); group.add(flag);
+
+  } else if (data.shape === 'dome') {
+    // Museum with dome
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(w*0.5, w*0.55, h, 10), mat);
+    body.position.y = h/2; body.castShadow = true; body.receiveShadow = true;
+    body.userData = data; clickableMeshes.push(body); group.add(body);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(w*0.5, 16, 12, 0, Math.PI*2, 0, Math.PI/2), roofMat);
+    dome.position.y = h; dome.castShadow = true;
+    dome.userData = data; clickableMeshes.push(dome); group.add(dome);
+
+  } else if (data.shape === 'tower') {
+    // Tall magical tower
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(w*0.35, w*0.45, h*1.3, 8), mat);
+    body.position.y = h*0.65; body.castShadow = true;
+    body.userData = data; clickableMeshes.push(body); group.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(w*0.5, data.roofHeight * 1.5, 8), roofMat);
+    roof.position.y = h*1.3 + data.roofHeight*0.75;
+    roof.castShadow = true; roof.userData = data; clickableMeshes.push(roof); group.add(roof);
+    // Floating crystals
+    [0, 1, 2].forEach(i => {
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.25, 0),
+        new THREE.MeshStandardMaterial({ color: 0xe0ccff, emissive: 0xd4b8ff, emissiveIntensity: 0.4 })
+      );
+      const angle = (i / 3) * Math.PI * 2;
+      crystal.position.set(Math.cos(angle) * 1.5, h + 1 + i * 0.3, Math.sin(angle) * 1.5);
+      crystal.userData._crystalIndex = i;
+      group.add(crystal);
+    });
+
+  } else if (data.shape === 'pillars') {
+    // Court with pillars
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), mat);
+    base.position.y = 0.25; base.castShadow = true;
+    base.userData = data; clickableMeshes.push(base); group.add(base);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w*0.8, h-0.5, d*0.7), accentMat);
+    body.position.y = h/2 + 0.25; body.castShadow = true;
+    body.userData = data; clickableMeshes.push(body); group.add(body);
+    // Pillars
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([px,pz]) => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, h, 8), mat);
+      pillar.position.set(px * w*0.45, h/2, pz * d*0.45);
+      pillar.castShadow = true; group.add(pillar);
+    });
+    // Triangular roof
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-w*0.55, 0); roofShape.lineTo(0, 1.5); roofShape.lineTo(w*0.55, 0);
+    const roofExtGeo = new THREE.ExtrudeGeometry(roofShape, { depth: d*0.5, bevelEnabled: false });
+    const roofMesh = new THREE.Mesh(roofExtGeo, roofMat);
+    roofMesh.position.set(0, h, -d*0.25); roofMesh.castShadow = true;
+    group.add(roofMesh);
+
+  } else if (data.shape === 'office') {
+    // Multi-floor office
+    for (let floor = 0; floor < 3; floor++) {
+      const floorH = h / 3;
+      const floorMat2 = floor % 2 === 0 ? mat : accentMat;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w - floor*0.3, floorH, d - floor*0.2), floorMat2);
+      box.position.y = floor * floorH + floorH/2;
+      box.castShadow = true; box.receiveShadow = true;
+      box.userData = data; clickableMeshes.push(box); group.add(box);
+    }
+    // Flat roof with antenna
+    const roofFlat = new THREE.Mesh(new THREE.BoxGeometry(w*0.8, 0.2, d*0.7), roofMat);
+    roofFlat.position.y = h + 0.1; group.add(roofFlat);
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 4),
+      new THREE.MeshStandardMaterial({ color: 0xaaaaaa }));
+    antenna.position.y = h + 0.95; group.add(antenna);
+
+  } else {
+    // Default house
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    body.position.y = h/2; body.castShadow = true; body.receiveShadow = true;
+    body.userData = data; clickableMeshes.push(body); group.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(w*0.75, data.roofHeight, 4), roofMat);
+    roof.position.y = h + data.roofHeight/2; roof.rotation.y = Math.PI/4;
+    roof.castShadow = true; roof.userData = data; clickableMeshes.push(roof); group.add(roof);
+  }
+
+  // ── Windows (universal) ──
+  const winGeo = new THREE.PlaneGeometry(0.4, 0.4);
+  const winMat2 = new THREE.MeshStandardMaterial({
+    color: 0xfff8dc, emissive: 0xfff0b0, emissiveIntensity: 0.5, roughness: 0.2
+  });
+  const nWin = data.shape === 'tower' ? 2 : 3;
+  for (let i = 0; i < nWin; i++) {
+    const angle = (i / nWin) * Math.PI * 2;
+    const r = (data.size[0] * 0.55) + 0.01;
+    const win = new THREE.Mesh(winGeo, winMat2);
+    win.position.set(Math.sin(angle) * r, h * 0.5, Math.cos(angle) * r);
+    win.lookAt(new THREE.Vector3(Math.sin(angle) * (r+1), h*0.5, Math.cos(angle) * (r+1)));
+    group.add(win);
+  }
+
+  // ── Door ──
+  const doorGeo = new THREE.PlaneGeometry(0.6, 0.9);
+  const doorMat2 = new THREE.MeshStandardMaterial({ color: 0x8b7355, roughness: 0.7 });
+  const door = new THREE.Mesh(doorGeo, doorMat2);
+  const doorR = data.size[0] * 0.55 + 0.02;
+  door.position.set(0, 0.45, doorR);
+  group.add(door);
+
+  // ── Floating Status Emoji ──
+  const statusCanvas = document.createElement('canvas');
+  statusCanvas.width = 128; statusCanvas.height = 128;
+  const sCtx = statusCanvas.getContext('2d');
+  sCtx.font = '80px serif'; sCtx.textAlign = 'center'; sCtx.textBaseline = 'middle';
+  sCtx.fillText(data.status, 64, 64);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(statusCanvas), transparent: true
+  }));
+  sprite.scale.set(1.2, 1.2, 1);
+  const topY = data.shape === 'castle' ? h + data.roofHeight + 2.5 :
+               data.shape === 'tower' ? h * 1.3 + data.roofHeight * 1.5 + 1.5 :
+               h + data.roofHeight + 1.5;
+  sprite.position.y = topY;
+  group.add(sprite);
+
+  // ── Name Label ──
+  const labelCanvas = document.createElement('canvas');
+  labelCanvas.width = 320; labelCanvas.height = 64;
+  const lCtx = labelCanvas.getContext('2d');
+  lCtx.fillStyle = 'rgba(0,0,0,0.45)';
+  lCtx.beginPath(); lCtx.roundRect(4, 4, 312, 56, 20); lCtx.fill();
+  lCtx.font = 'bold 26px "Segoe UI", system-ui, sans-serif';
+  lCtx.fillStyle = '#fff'; lCtx.textAlign = 'center'; lCtx.textBaseline = 'middle';
+  lCtx.fillText(`${data.emoji} ${data.name}`, 160, 34);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(labelCanvas), transparent: true
+  }));
+  label.scale.set(3.5, 0.7, 1);
+  label.position.y = -0.6;
+  group.add(label);
+
+  group.position.set(data.pos[0], 0, data.pos[1]);
+  scene.add(group);
+  buildingGroups[data.id] = group;
+}
+
+BUILDINGS.forEach(createBuilding);
+
+// ════════════════════════════════════════
+// Player Character (cute low-poly)
+// ════════════════════════════════════════
+const player = new THREE.Group();
+
+// Body
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfbc2eb, roughness: 0.5 });
+const playerBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.6, 8, 8), bodyMat);
+playerBody.position.y = 1.0;
+playerBody.castShadow = true;
+player.add(playerBody);
+
+// Head
+const headMat = new THREE.MeshStandardMaterial({ color: 0xffecd2, roughness: 0.5 });
+const playerHead = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 12), headMat);
+playerHead.position.y = 1.75;
+playerHead.castShadow = true;
+player.add(playerHead);
+
+// Eyes
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0x2d3436 });
+[-0.1, 0.1].forEach(x => {
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+  eye.position.set(x, 1.8, 0.3);
+  player.add(eye);
+});
+
+// Blush
+const blushMat = new THREE.MeshStandardMaterial({ color: 0xfab1a0, transparent: true, opacity: 0.6 });
+[-0.2, 0.2].forEach(x => {
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), blushMat);
+  blush.position.set(x, 1.72, 0.3);
+  player.add(blush);
+});
+
+// Crown (tiny)
+const crownMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffc107, emissiveIntensity: 0.2 });
+const crown = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.2, 5), crownMat);
+crown.position.y = 2.15;
+player.add(crown);
+
+player.position.set(0, 0, 6);
+scene.add(player);
+
+// ════════════════════════════════════════
+// Environment — Trees, Flowers, Clouds
+// ════════════════════════════════════════
+function createTree(x, z, scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12*scale, 0.18*scale, 1.2*scale, 6),
+    new THREE.MeshStandardMaterial({ color: 0xc4a882, roughness: 0.8 })
+  );
+  trunk.position.y = 0.6 * scale; trunk.castShadow = true; g.add(trunk);
+
+  // Layered foliage
+  [0, 0.35, 0.65].forEach((yOff, i) => {
+    const r = (0.7 - i * 0.15) * scale;
+    const leaf = new THREE.Mesh(
+      new THREE.SphereGeometry(r, 8, 8),
+      new THREE.MeshStandardMaterial({ color: [0x7bc67e, 0x6db86f, 0x8fd89a][i], roughness: 0.7 })
+    );
+    leaf.position.y = (1.2 + yOff) * scale;
+    leaf.castShadow = true; g.add(leaf);
+  });
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+// Scatter trees around
+const treeSpots = [
+  [-14,2,1.2],[-12,-7,0.8],[13,3,1.1],[11,-6,0.9],[-5,-14,1],
+  [5,-14,0.7],[-11,9,1.3],[9,10,0.8],[-15,0,1],[15,1,0.9],
+  [2,14,1.1],[-7,13,0.7],[7,-10,0.8],[-3,11,1],[-14,6,0.8],
+  [14,7,1.2],[0,-16,0.9],[-16,-3,1],[3,-11,0.7],[16,5,0.8],
+];
+treeSpots.forEach(([x,z,s]) => createTree(x, z, s));
+
+// Flowers
+function createFlower(x, z) {
+  const colors = [0xf8a5c2, 0xf7d794, 0xa29bfe, 0xffeaa7, 0xdfe6e9];
+  const g = new THREE.Group();
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4),
+    new THREE.MeshStandardMaterial({ color: 0x6ab04c })
+  );
+  stem.position.y = 0.15; g.add(stem);
+  const petal = new THREE.Mesh(
+    new THREE.SphereGeometry(0.1, 6, 6),
+    new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random()*colors.length)] })
+  );
+  petal.position.y = 0.35; g.add(petal);
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+for (let i = 0; i < 60; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 4 + Math.random() * 18;
+  createFlower(Math.cos(angle) * dist, Math.sin(angle) * dist);
+}
+
+// Clouds
+const clouds = [];
+function createCloud(x, y, z) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.75 });
+  const count = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < count; i++) {
+    const s = 0.5 + Math.random() * 0.5;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 8), mat);
+    m.position.set((Math.random()-0.5)*2, (Math.random()-0.5)*0.5, (Math.random()-0.5)*0.8);
+    g.add(m);
+  }
+  g.position.set(x, y, z);
+  g.userData.speed = 0.003 + Math.random() * 0.005;
+  scene.add(g);
+  clouds.push(g);
+}
+
+for (let i = 0; i < 10; i++) {
+  createCloud((Math.random()-0.5)*50, 10 + Math.random()*6, (Math.random()-0.5)*40);
+}
+
+// ════════════════════════════════════════
+// 3rd Person Camera + Movement
+// ════════════════════════════════════════
+const keys = {};
+let mouseX = 0, mouseY = 0;
+let playerAngle = 0;
+let cameraAngle = 0, cameraPitch = 0.4;
+let isPointerLocked = false;
+const SPEED = 0.08;
+const CAM_DIST = 6;
+const CAM_HEIGHT = 3.5;
+let bobPhase = 0;
+
+window.addEventListener('keydown', e => { keys[e.code] = true; if(e.code==='Escape') closePanel(); });
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+renderer.domElement.addEventListener('click', () => {
+  if (!isPointerLocked && !document.getElementById('info-panel').classList.contains('open')) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  isPointerLocked = document.pointerLockElement === renderer.domElement;
+});
+
+document.addEventListener('mousemove', e => {
+  if (isPointerLocked) {
+    cameraAngle -= e.movementX * 0.003;
+    cameraPitch = Math.max(0.1, Math.min(1.2, cameraPitch + e.movementY * 0.003));
+  }
+});
+
+// ════════════════════════════════════════
+// Raycaster for click interaction
+// ════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let nearBuilding = null;
+
+window.addEventListener('click', e => {
+  if (isPointerLocked) {
+    // Check if near building → interact with E or click
+    if (nearBuilding) {
+      openPanel(nearBuilding);
+      document.exitPointerLock();
+    }
+  } else if (!document.getElementById('info-panel').classList.contains('open')) {
+    // Not locked — regular click on buildings
+    pointer.x = (e.clientX / innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickableMeshes);
+    if (hits.length > 0) openPanel(hits[0].object.userData);
+  }
+});
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyE' && nearBuilding) {
+    openPanel(nearBuilding);
+    document.exitPointerLock();
+  }
+});
+
+// ════════════════════════════════════════
+// Panel
+// ════════════════════════════════════════
+function openPanel(data) {
+  const panel = document.getElementById('info-panel');
+  const content = document.getElementById('panel-content');
+  const statusColors = { '✅':'#00b894', '🔴':'#e17055', '🟡':'#fdcb6e', '☁️':'#b2bec3' };
+  const bg = statusColors[data.status] || '#ddd';
+
+  content.innerHTML = `
+    <h2>${data.emoji} ${data.name}</h2>
+    <div class="role">${data.agent} — ${data.role}</div>
+    <span class="status-badge" style="background:${bg}22; color:${bg}; border: 1px solid ${bg}44">
+      ${data.status} ${data.statusText}
+    </span>
+    <div class="section-title">📋 태스크</div>
+    ${data.tasks.map(t => `
+      <div class="task-item">
+        <span>${t.name}</span>
+        <span>${t.status}</span>
+      </div>
+    `).join('')}
+    <div class="section-title" style="margin-top:20px">💬 에이전트에게 말하기</div>
+    <div style="font-size:12px;color:#aaa;padding:8px;">준비 중...</div>
+  `;
+  panel.classList.add('open');
+}
+
+window.closePanel = function() {
+  document.getElementById('info-panel').classList.remove('open');
+};
+
+window.resetCamera = function() {
+  player.position.set(0, 0, 6);
+  cameraAngle = 0;
+  cameraPitch = 0.4;
+};
+
+window.toggleStatusView = function() {
+  // TODO: overhead status view
+};
+
+// ════════════════════════════════════════
+// Minimap
+// ════════════════════════════════════════
+const mmCanvas = document.getElementById('minimap-canvas');
+const mmCtx = mmCanvas.getContext('2d');
+
+function drawMinimap() {
+  mmCtx.clearRect(0, 0, 140, 140);
+  mmCtx.fillStyle = 'rgba(144, 212, 160, 0.3)';
+  mmCtx.beginPath(); mmCtx.arc(70, 70, 60, 0, Math.PI*2); mmCtx.fill();
+
+  // Buildings
+  BUILDINGS.forEach(b => {
+    const mx = 70 + b.pos[0] * 2.2;
+    const my = 70 + b.pos[1] * 2.2;
+    const c = new THREE.Color(b.color);
+    mmCtx.fillStyle = `rgb(${c.r*255|0},${c.g*255|0},${c.b*255|0})`;
+    mmCtx.beginPath(); mmCtx.arc(mx, my, 4, 0, Math.PI*2); mmCtx.fill();
+    mmCtx.fillStyle = '#fff';
+    mmCtx.font = '8px sans-serif'; mmCtx.textAlign = 'center';
+    mmCtx.fillText(b.emoji, mx, my - 6);
+  });
+
+  // Player
+  const px = 70 + player.position.x * 2.2;
+  const py = 70 + player.position.z * 2.2;
+  mmCtx.fillStyle = '#ff6b81';
+  mmCtx.beginPath(); mmCtx.arc(px, py, 3, 0, Math.PI*2); mmCtx.fill();
+  // Direction
+  mmCtx.strokeStyle = '#ff6b81'; mmCtx.lineWidth = 1.5;
+  mmCtx.beginPath(); mmCtx.moveTo(px, py);
+  mmCtx.lineTo(px + Math.sin(cameraAngle) * 8, py + Math.cos(cameraAngle) * -8);
+  mmCtx.stroke();
+}
+
+// ════════════════════════════════════════
+// Animation Loop
+// ════════════════════════════════════════
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const t = clock.getElapsedTime();
+
+  // ── Player Movement ──
+  let moving = false;
+  const forward = new THREE.Vector3(-Math.sin(cameraAngle), 0, -Math.cos(cameraAngle));
+  const right = new THREE.Vector3(-Math.cos(cameraAngle), 0, Math.sin(cameraAngle));
+
+  if (keys['KeyW'] || keys['ArrowUp']) { player.position.addScaledVector(forward, SPEED); moving = true; }
+  if (keys['KeyS'] || keys['ArrowDown']) { player.position.addScaledVector(forward, -SPEED); moving = true; }
+  if (keys['KeyA'] || keys['ArrowLeft']) { player.position.addScaledVector(right, -SPEED); moving = true; }
+  if (keys['KeyD'] || keys['ArrowRight']) { player.position.addScaledVector(right, SPEED); moving = true; }
+
+  // Boundary
+  const dist = Math.sqrt(player.position.x**2 + player.position.z**2);
+  if (dist > 24) {
+    player.position.x *= 24 / dist;
+    player.position.z *= 24 / dist;
+  }
+
+  // Walk bob
+  if (moving) {
+    bobPhase += dt * 10;
+    playerBody.position.y = 1.0 + Math.sin(bobPhase) * 0.05;
+    playerHead.position.y = 1.75 + Math.sin(bobPhase) * 0.05;
+    // Face movement direction
+    player.rotation.y = cameraAngle;
+  }
+
+  // ── Camera Follow ──
+  const camX = player.position.x + Math.sin(cameraAngle) * CAM_DIST;
+  const camZ = player.position.z + Math.cos(cameraAngle) * CAM_DIST;
+  const camY = player.position.y + CAM_HEIGHT + cameraPitch * 3;
+
+  camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.08);
+  const lookTarget = new THREE.Vector3(player.position.x, 1.5, player.position.z);
+  camera.lookAt(lookTarget);
+
+  // ── Near Building Detection ──
+  nearBuilding = null;
+  let nearDist = Infinity;
+  BUILDINGS.forEach(b => {
+    const dx = player.position.x - b.pos[0];
+    const dz = player.position.z - b.pos[1];
+    const d = Math.sqrt(dx*dx + dz*dz);
+    const threshold = Math.max(b.size[0], b.size[2]) + 2;
+    if (d < threshold && d < nearDist) {
+      nearDist = d;
+      nearBuilding = b;
+    }
+  });
+
+  const prompt = document.getElementById('interact-prompt');
+  if (nearBuilding) {
+    document.getElementById('prompt-text').textContent = `${nearBuilding.emoji} ${nearBuilding.name} — E 키로 입장`;
+    prompt.classList.add('show');
+  } else {
+    prompt.classList.remove('show');
+  }
+
+  // ── Animate buildings (gentle float) ──
+  BUILDINGS.forEach((b, i) => {
+    const g = buildingGroups[b.id];
+    if (g) g.position.y = Math.sin(t * 0.5 + i * 1.2) * 0.06;
+  });
+
+  // ── Crystals rotate (magic tower) ──
+  const magicGroup = buildingGroups['magic'];
+  if (magicGroup) {
+    magicGroup.children.forEach(child => {
+      if (child.userData._crystalIndex !== undefined) {
+        const i = child.userData._crystalIndex;
+        const angle = t * 0.8 + (i / 3) * Math.PI * 2;
+        child.position.x = Math.cos(angle) * 1.5 + magicGroup.position.x * 0 ;
+        child.position.z = Math.sin(angle) * 1.5;
+        child.position.y = BUILDINGS[4].size[1] + 1 + Math.sin(t * 2 + i) * 0.3;
+        child.rotation.y = t * 2;
+      }
+    });
+  }
+
+  // ── Clouds drift ──
+  clouds.forEach(c => {
+    c.position.x += c.userData.speed;
+    if (c.position.x > 30) c.position.x = -30;
+  });
+
+  // ── Minimap ──
+  drawMinimap();
+
+  renderer.render(scene, camera);
+}
+
+// ── Resize ──
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ── Start ──
+animate();
+setTimeout(() => {
+  document.getElementById('loading').classList.add('done');
+  setTimeout(() => document.getElementById('loading').remove(), 1000);
+}, 2000);
+
+</script>
+</body>
+</html>
